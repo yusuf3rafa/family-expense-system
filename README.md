@@ -60,6 +60,6 @@ An `expense` line contains the month followed by one value for each of the 29 ex
 ## Team
 
 - Yusuf Ahmed Arafa
-- [Teammate name]
-- [Teammate name]
-- [Teammate name]
+- Anas Mohamed Qamar
+- Adham Amir Fathi
+- Mustafa Wael Alabd
