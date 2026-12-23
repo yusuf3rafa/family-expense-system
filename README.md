@@ -52,10 +52,7 @@ An `expense` line contains the month followed by one value for each of the 29 ex
 | `output.txt` | Loan calculation results |
 | `report.txt` | Exported report |
 
-## Current limitations
 
-- Records are written to `data.txt` but are not loaded again when the program restarts.
-- The family PIN is stored as plain text.
 
 ## Team
 
