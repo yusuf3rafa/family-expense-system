@@ -1,7 +1,7 @@
 records = []
 info = []
 dues = []
-
+members = []
 
 expense_items = [
 
@@ -34,6 +34,23 @@ expense_items = [
     ["House", "Devices"],
     ["House", "Fix"],
     ["House", "Electronics"],
+    ["Bills", "Electricity"],
+    ["Bills", "Water"],
+    ["Bills", "Gas"],
+    ["Bills", "Internet"],
+    ["Bills", "Mobile"],
+    ["House", "Rent"],
+    ["House", "Cleaning supplies"],
+    ["House", "Furniture"],
+    ["Financial", "Installments"],
+    ["Financial", "Savings groups"],
+    ["Financial", "Charity"],
+    ["Occasions", "Gifts"],
+    ["Occasions", "Eid and Ramadan"],
+    ["Occasions", "Travel"],
+    ["Other", "Subscriptions"],
+    ["Other", "Pets"],
+    ["Other", "Other"],
 ]
 
 def read_lines_from_file(filename, show_error):
@@ -98,16 +115,45 @@ def validate_month(text):
     return month
 
 def set_private_info():
-    v = get_inputs(["Family name", "Number of members", "Secret pin"], "info")
-    if len(v) == 0:
+    print("Enter the values from: 1 - keyboard, 2 - file")
+    way = input("Choose: ")
+    v = []
+    names = []
+    if way == "2":
+        filename = input("File name: ")
+        for line in read_lines_from_file(filename, True):
+            parts = line.split(",")
+            if parts[0] == "info":
+                v = parts[1:]
+            elif parts[0] == "members":
+                names = [p.strip() for p in parts[1:] if p.strip() != ""]
+    else:
+        for label in ["Family name", "Number of members", "Secret pin"]:
+            v.append(input(label + ": "))
+
+    if len(v) != 3 or v[1].isdigit() == False:
+        print("Wrong family info")
         return
-    if v[1].isdigit() == False:
-        print("Members must be a number")
+
+    if way != "2":
+        for i in range(int(v[1])):
+            name = input("Name of member " + str(i + 1) + ": ").replace(",", " ").strip()
+            names.append(name if name != "" else "Member" + str(i + 1))
+
+    if len(names) != int(v[1]):
+        print("Number of names must be", v[1])
         return
+
     info.clear()
     info.extend(v)
+    members.clear()
+    members.extend(names)
     f = open("info.txt", "w")
-    f.write(v[0] + "," + v[1] + "," + v[2] + "\n")
+    f.write(",".join(v) + "\n")
+    f.close()
+    f = open("members.txt", "w")
+    for name in members:
+        f.write(name + "\n")
     f.close()
     print("Info saved")
 
@@ -146,46 +192,66 @@ def show_menu():
     print("9 - monthly summary")
     print("10 - saving tips")
     print("11 - Export report")
+    print("12 - Expenses per person")
     print("0 - Exit")
     print("=" * 40)
 
 def add_income():
-    v = get_inputs(["Income source", "Amount", "Month (1-12)"], "income")
+    v = get_inputs([ "Amount", "Month (1-12)"], "income")
     if len(v) == 0:
         return
-    amount = validate_amount(v[1])
-    month = validate_month(v[2])
+    amount = validate_amount(v[0])
+    month = validate_month(v[1])
     if amount == -1 or month == -1:
         return
-    records.append(["income", v[0], amount, month])
+    records.append(["income", v[0], amount, month, "Family"])
     save_data()
     print("Income added")
 
 def save_data():
     f = open("data.txt", "w")
+    f.write(f"{'Type':<8}| {'Item':<20}| {'Amount':>10} | {'Month':<5} | Person\n")
+    f.write("-" * 62 + "\n")
     for r in records:
-        f.write(r[0] + "," + r[1] + "," + str(r[2]) + "," + str(r[3]) + "\n")
+        item = r[1]
+        if r[0] == "income":
+            item = "Income"
+        f.write(f"{r[0]:<8}| {item:<20}| {r[2]:>10.2f} | {r[3]:<5} | {r[4]}\n")
     f.close()
 
 def load_data():
+    members.extend(read_lines_from_file("members.txt", False))
     for line in read_lines_from_file("data.txt", False):
-        parts = line.split(",")
-        records.append([parts[0], parts[1], float(parts[2]), int(parts[3])])
+        separator = "|" if "|" in line else ","
+        parts = [p.strip() for p in line.split(separator)]
+        if parts[0] != "income" and parts[0] != "expense":
+            continue
+        person = parts[4] if len(parts) > 4 else "Family"
+        records.append([parts[0], parts[1], float(parts[2]), int(parts[3]), person])
 
-def add_expense():
-    names = ["Month (1-12)"]
-    for item in expense_items:
-        names.append(item[0] + " - " + item[1])
+def choose_person():
+    print("Who spent?")
+    print("0 - Family (shared)")
+    for i in range(len(members)):
+        print(i + 1, "-", members[i])
+    choice = input("Choose: ")
+    if choice.isdigit() == False or int(choice) > len(members):
+        print("Invalid choice")
+        return ""
+    if choice == "0":
+        return "Family"
+    return members[int(choice) - 1]
 
-    print("How much do you spend on each item? (press Enter or 0 to skip)")
-    v = get_inputs(names, "expense")
-    if len(v) == 0:
-        return
+def find_person(text):
+    for name in members + ["Family"]:
+        if name.lower() == text.strip().lower():
+            return name
+    return ""
 
-    month = validate_month(v[0])
+def add_person_expenses(person, v):
+    month = validate_month(v[0].strip())
     if month == -1:
         return
-
     new_records = []
     for i in range(len(expense_items)):
         text = v[i + 1].strip()
@@ -194,15 +260,33 @@ def add_expense():
         amount = validate_amount(text)
         if amount == -1:
             return
-        new_records.append(["expense", expense_items[i][1], amount, month])
-
-    if len(new_records) == 0:
-        print("No expenses entered")
-        return
-
+        new_records.append(["expense", expense_items[i][1], amount, month, person])
     records.extend(new_records)
     save_data()
-    print(len(new_records), "expenses added")
+    print(len(new_records), "expenses added for", person)
+
+def add_expense():
+    print("Enter the values from: 1 - keyboard, 2 - file")
+    way = input("Choose: ")
+    if way == "2":
+        filename = input("File name: ")
+        for line in read_lines_from_file(filename, True):
+            parts = line.split(",")
+            if parts[0] != "expense":
+                continue
+            if len(parts) != len(expense_items) + 3 or find_person(parts[1]) == "":
+                print("Bad line or unknown name:", line)
+                continue
+            add_person_expenses(find_person(parts[1]), parts[2:])
+    else:
+        person = choose_person()
+        if person == "":
+            return
+        v = [input("Month (1-12): ")]
+        print("How much was spent on each item? (press Enter or 0 to skip)")
+        for item in expense_items:
+            v.append(input(item[0] + " - " + item[1] + ": "))
+        add_person_expenses(person, v)
 
 def get_category_totals():
     totals = {}
@@ -255,7 +339,9 @@ def filter_by_category(category):
 
 
 def show_filtered_expenses():
-    category = input("""Category or item (Education, Luxuries, Food, Transportation, Car, Supplements, Health and personal, Hangouts, House): """).lower()
+    category = input(
+        """Category or item (Education, Luxuries, Food, Transportation, 
+        Car, Supplements, Health and personal, Hangouts, House, Bills, Financial, Occasions, Other): """).lower()
     results = filter_by_category(category)
 
     if len(results) == 0:
@@ -377,7 +463,19 @@ def saving_tips():
     print("You spent the most on", biggest, "(", round(biggest_amount, 2), ")")
     print("Try to spend less on", biggest)
 
-
+def person_summary():
+    month = validate_month(input("Month (1-12): "))
+    if month == -1:
+        return
+    totals = {}
+    for r in records:
+        if r[0] == "expense" and r[3] == month:
+            totals[r[4]] = totals.get(r[4], 0) + r[2]
+    if len(totals) == 0:
+        print("No expenses found for month", month)
+        return
+    for person in totals:
+        print(person, "spent", round(totals[person], 2))
 
 def main():
     load_data()
@@ -408,6 +506,8 @@ def main():
             saving_tips()
         elif choice == "11":
             export_report()
+        elif choice == "12":
+            person_summary()
         elif choice == "0":
             running = False
             print("Goodbye!")
