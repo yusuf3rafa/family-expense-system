@@ -41,6 +41,11 @@ income,Salary,15000,1
 loan,50000,12,3
 ```
 
+## How to Run
+    python main.py
+
+Sample test values are in `sample_inputs.txt`.
+
 An `expense` line contains the month followed by one value for each of the 29 expense items, in the order they appear in the program. Use `0` to skip an item.
 
 ## Output files
